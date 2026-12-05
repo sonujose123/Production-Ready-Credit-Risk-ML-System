@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loan risk assessment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+/* ---- Design tokens: change colours here ---- */
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#F5F7FA;--ink:#0F1B2D;--muted:#5A6678;--line:#E2E7EE;--accent:#2745D8;
+--good:#0B7A5C;--goodbg:#E3F4EE;--bad:#C93A22;--badbg:#FBE9E5;--c:var(--good);--cbg:var(--goodbg)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
+.top,.grid,footer{max-width:1080px;margin:0 auto;padding:0 20px}
+.top{padding-top:44px}
+h1,h2,legend,.big{font-family:Newsreader,Georgia,serif}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 10px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:0;color:var(--muted);max-width:60ch}
+/* ---- Layout: form on the left, decision on the right ---- */
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px}
+fieldset{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+legend{font-size:19px;font-weight:600;margin-bottom:10px;padding:0}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted);align-content:start}
+label i{font-style:normal;font-size:12px}
+input,select{font:inherit;color:var(--ink);padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px inherit;font-family:inherit;border-radius:9px;padding:10px 14px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-size:15px;padding:10px 18px}
+#err{color:var(--bad);font-size:14px;margin:12px 0 0;min-height:1em}
+/* ---- Result ---- */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.lab{display:block;color:var(--muted);font-size:14px}
+.big{display:block;font-size:clamp(48px,8vw,72px);line-height:1;font-weight:600;letter-spacing:-.02em}
+.chip{background:var(--cbg);color:var(--c);padding:8px 18px;border-radius:12px;text-align:center;font-weight:600;font-size:20px;line-height:1.2}
+.chip small{display:block;font-size:13px;font-weight:500}
+/* The ruler: green zone = approve, red zone = decline, line = approval limit, dot = this applicant */
+.ruler{position:relative;height:132px;margin:14px 18px 0}
+.track{position:absolute;top:50px;left:0;right:0;height:14px}
+.zone{position:absolute;top:0;bottom:0}
+#zok{left:0;background:var(--goodbg);border-radius:7px 0 0 7px}
+#zno{right:0;background:var(--badbg);border-radius:0 7px 7px 0}
+#limit{position:absolute;top:-18px;bottom:-8px;width:2px;background:var(--ink)}
+#limitlab{position:absolute;top:0;transform:translateX(-50%);font-size:13px;font-weight:500;white-space:nowrap}
+#dot{position:absolute;top:50%;left:0;width:22px;height:22px;border-radius:50%;background:var(--c);border:3px solid #fff;
+box-shadow:0 1px 4px rgba(15,27,45,.35);transform:translate(-50%,-50%);transition:left .8s cubic-bezier(.2,.8,.2,1)}
+#dotlab{position:absolute;top:74px;left:0;transform:translateX(-50%);font-weight:600;color:var(--c);transition:left .8s cubic-bezier(.2,.8,.2,1)}
+#ticks span{position:absolute;top:106px;transform:translateX(-50%);font-size:12px;color:var(--muted)}
+.verdict{margin:6px 0 24px}
+h2{font-size:21px;margin:0 0 8px;font-weight:600}
+.row,.axis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 44px;align-items:center;gap:12px}
+.row{padding:9px 0;border-top:1px solid var(--line)}
+.axis{font-size:12px;color:var(--muted);padding-bottom:6px}
+.axis span:nth-child(2){display:flex;justify-content:space-between}
+.t span{display:block;font-weight:500}
+.t em{font-style:normal;color:var(--muted);font-size:13px}
+.bar{position:relative;height:12px}
+.bar::before{content:"";position:absolute;left:50%;top:-8px;bottom:-8px;width:1px;background:var(--line)}
+.bar i{position:absolute;top:0;bottom:0;border-radius:6px;transition:width .7s ease}
+.lo{right:50%;background:var(--good)}
+.hi{left:50%;background:var(--bad)}
+.n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.note,footer{color:var(--muted);font-size:13px}
+details{margin-top:14px;font-size:14px}
+summary{cursor:pointer;font-weight:500}
+footer{padding-top:20px;padding-bottom:40px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Would this loan be repaid?</h1>
+  <p>Enter an applicant. The model estimates the chance of default, recommends approve or decline, and shows the reasons.</p>
+</header>
+
+<main class="grid">
+  <!-- Left: the form. Select options are filled by JavaScript from /options -->
+  <form id="form" class="panel">
+    <fieldset><legend>The applicant</legend>
+      <label>Age<input name="person_age" type="number" min="18" max="100" required></label>
+      <label>Annual income ($)<input name="person_income" type="number" min="1" required></label>
+      <label>Home ownership<select name="person_home_ownership"></select></label>
+      <label>Employment (years) <i>optional</i><input name="person_emp_length" type="number" min="0" max="60" step="any"></label>
+      <label>Credit history (years)<input name="cb_person_cred_hist_length" type="number" min="0" max="60" required></label>
+      <label>Prior default on file<select name="cb_person_default_on_file"></select></label>
+    </fieldset>
+    <fieldset><legend>The loan</legend>
+      <label>Loan amount ($)<input name="loan_amnt" type="number" min="500" max="35000" required></label>
+      <label>Purpose<select name="loan_intent"></select></label>
+      <label>Grade (A is lowest risk)<select name="loan_grade"></select></label>
+      <label>Interest rate (%) <i>optional</i><input name="loan_int_rate" type="number" min="0" max="30" step="any"></label>
+    </fieldset>
+    <div class="actions">
+      <button class="primary">Assess this applicant</button>
+      <button type="button" data-ex="low">Low-risk example</button>
+      <button type="button" data-ex="high">High-risk example</button>
+    </div>
+    <p id="err" role="alert"></p>
+  </form>
+
+  <!-- Right: the decision -->
+  <section class="panel" aria-live="polite">
+    <div class="head">
+      <div><span class="lab">Probability of default</span><b id="prob" class="big">0.0%</b></div>
+      <div class="chip" id="chip">Decision<small>waiting</small></div>
+    </div>
+    <div class="ruler" id="ruler" role="img" aria-label="Risk ruler">
+      <div id="limitlab"></div>
+      <div class="track"><div class="zone" id="zok"></div><div class="zone" id="zno"></div><div id="limit"></div><div id="dot"></div></div>
+      <div id="dotlab"></div>
+      <div id="ticks"></div>
+    </div>
+    <p class="verdict" id="verdict"></p>
+    <h2>Why the model said this</h2>
+    <div class="axis"><span>Factor</span><span><span>Lowers risk</span><span>Raises risk</span></span><span></span></div>
+    <div id="why"></div>
+    <p class="note">A longer bar means a bigger effect on this applicant's score.</p>
+    <details><summary>About this model</summary>
+      <p>An XGBoost model trained on the public Credit Risk Dataset (ROC-AUC about 0.95 on held-out data, against 0.87 for a logistic regression baseline). Probabilities are calibrated with isotonic regression, and the reasons are SHAP values. The ruler uses a square-root scale so small risks stay readable.</p>
+    </details>
+  </section>
+</main>
+<footer id="foot"></footer>
+
+<script>
+const $ = s => document.querySelector(s);                       // short helper: find one element
+const form = $("#form");
+const money = n => "$" + Math.round(n).toLocaleString("en-US"); // 90000 -> "$90,000"
+const PRETTY = {DEBTCONSOLIDATION:"Debt consolidation",EDUCATION:"Education",HOMEIMPROVEMENT:"Home improvement",MEDICAL:"Medical",
+  PERSONAL:"Personal",VENTURE:"Business venture",MORTGAGE:"Mortgage",OTHER:"Other",OWN:"Own",RENT:"Rent",N:"No",Y:"Yes"};
+const EXAMPLES = {
+  low:  {person_age:35,person_income:90000,person_home_ownership:"MORTGAGE",person_emp_length:8,loan_intent:"HOMEIMPROVEMENT",loan_grade:"A",loan_amnt:8000,loan_int_rate:7.5,cb_person_default_on_file:"N",cb_person_cred_hist_length:10},
+  high: {person_age:22,person_income:25000,person_home_ownership:"RENT",person_emp_length:1,loan_intent:"MEDICAL",loan_grade:"E",loan_amnt:15000,loan_int_rate:17.5,cb_person_default_on_file:"Y",cb_person_cred_hist_length:2}
+};
+const pos = p => Math.sqrt(p) * 100;                            // risk -> position on the ruler (percent)
+const label = f => form.elements[f].closest("label").childNodes[0].textContent.trim();
+
+function show(f, v) {                                           // format a value for people
+  if (v === null) return "Not provided";
+  if (f === "person_income" || f === "loan_amnt") return money(v);
+  if (f === "loan_percent_income") return Math.round(v * 100) + "% of income";
+  if (f === "loan_int_rate") return v + "%";
+  if (f.includes("length")) return v + " years";
+  return PRETTY[v] || v;
+}
+
+function fill(ex) {                                             // put an example into the form
+  for (const [k, v] of Object.entries(ex)) form.elements[k].value = v;
+}
+
+function countUp(p) {                                           // animate the big number
+  const el = $("#prob");
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) { el.textContent = (p * 100).toFixed(1) + "%"; return; }
+  const t0 = performance.now();
+  (function step(t) {
+    const k = Math.min((t - t0) / 700, 1);
+    el.textContent = (p * 100 * k).toFixed(1) + "%";
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+function render(j) {                                            // draw the API result
+  const p = j.default_probability, ok = j.decision === "APPROVE";
+  const root = document.documentElement.style;
+  root.setProperty("--c", ok ? "var(--good)" : "var(--bad)");   // colours follow the decision
+  root.setProperty("--cbg", ok ? "var(--goodbg)" : "var(--badbg)");
+  countUp(p);
+  $("#chip").innerHTML = `${ok ? "Approve" : "Decline"}<small>${j.risk_level} risk</small>`;
+  const limit = pos(j.threshold), where = pos(p);
+  $("#zok").style.width = limit + "%";
+  $("#zno").style.left = limit + "%";
+  $("#limit").style.left = limit + "%";
+  $("#limitlab").style.left = limit + "%";
+  $("#limitlab").textContent = "Approval limit " + +(j.threshold * 100).toFixed(1) + "%";
+  $("#dot").style.left = where + "%";
+  $("#dotlab").style.left = where + "%";
+  $("#dotlab").textContent = (p * 100).toFixed(1) + "%";
+  $("#ruler").setAttribute("aria-label", `Default risk ${(p * 100).toFixed(1)}%, approval limit ${+(j.threshold * 100).toFixed(1)}%`);
+  const profit = j.expected_profit_if_approved;
+  $("#verdict").textContent = `The default risk is ${ok ? "below" : "above"} the approval limit, so the model recommends ${ok ? "approving" : "declining"} this loan. On average it would ${profit >= 0 ? "earn" : "lose"} ${money(Math.abs(profit))} if approved.`;
+  const max = Math.max(...j.reasons.map(r => Math.abs(r.impact)));
+  $("#why").innerHTML = j.reasons.map(r => {
+    const w = Math.abs(r.impact) / max * 50;                    // bar width, as a share of half the track
+    return `<div class="row"><div class="t"><span>${r.label}</span><em>${show(r.feature, r.value)}</em></div>
+      <div class="bar"><i class="${r.impact < 0 ? "lo" : "hi"}" style="width:${w}%"></i></div>
+      <span class="n">${r.impact > 0 ? "+" : "\u2212"}${Math.abs(r.impact).toFixed(1)}</span></div>`;
+  }).join("");
+}
+
+async function assess() {                                       // send the form to the API
+  $("#err").textContent = "";
+  const body = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    const v = el.value.trim();
+    body[el.name] = el.tagName === "SELECT" ? v : (v === "" ? null : Number(v));   // blank optional field -> null
+  }
+  try {
+    const r = await fetch("/predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) {                                                // validation problem: say which field and why
+      $("#err").textContent = Array.isArray(j.detail) ? j.detail.map(d => `${label(d.loc[d.loc.length - 1])}: ${d.msg}`).join(". ") : "Something went wrong.";
+      return;
+    }
+    render(j);
+  } catch (e) {
+    $("#err").textContent = "Could not reach the server. Check that it is running.";
+  }
+}
+
+async function init() {
+  const opt = await (await fetch("/options")).json();           // dropdown choices come from the API
+  for (const [name, list] of Object.entries(opt.choices))
+    form.elements[name].innerHTML = list.map(v => `<option value="${v}">${PRETTY[v] || v}</option>`).join("");
+  $("#ticks").innerHTML = [0, .05, .1, .25, .5, 1].map(t => `<span style="left:${pos(t)}%">${t * 100}%</span>`).join("");
+  $("#foot").textContent = `Costs are illustrative: ${opt.loss_if_default * 100}% of a loan is lost on default and ${opt.profit_if_repaid * 100}% is earned when repaid. Built on a public dataset for demonstration, not lending advice.`;
+  fill(EXAMPLES.low);
+  assess();                                                     // show a real result as soon as the page opens
+}
+
+form.addEventListener("submit", e => { e.preventDefault(); assess(); });
+document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => { fill(EXAMPLES[b.dataset.ex]); assess(); }));
+init();
+</script>
+</body>
+</html>
