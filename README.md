@@ -1,5 +1,13 @@
 # Production-Ready-Credit-Risk-ML-System
 
+![Python](https://img.shields.io/badge/Python-3.12-0A7BBB)
+![Model](https://img.shields.io/badge/Model-XGBoost-E07A2F)
+![API](https://img.shields.io/badge/API-FastAPI-009688)
+![Explainability](https://img.shields.io/badge/Explainability-SHAP-8E44AD)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED)
+![Tests](https://img.shields.io/badge/Tests-14%20passing-2E9E5B)
+[![Live demo](https://img.shields.io/badge/Live%20demo-Render-46E3B7)](https://credit-risk-system-tbqv.onrender.com)
+
 An end-to-end credit risk system: it estimates the probability that a loan applicant will default, recommends **approve** or **decline**, and explains the decision. It covers data cleaning, model comparison, probability calibration, a profit-based approval threshold, SHAP explanations, a FastAPI service, a web interface, automated tests, Docker and deployment.
 
 **Live demo:** https://credit-risk-system-tbqv.onrender.com
