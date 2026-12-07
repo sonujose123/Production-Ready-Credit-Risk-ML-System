@@ -1,63 +1,60 @@
-import joblib                              # Loads the saved model
+import joblib                              
 import matplotlib
-matplotlib.use("Agg")                      # Draw charts to files without opening windows
-import matplotlib.pyplot as plt            # Charts
-import numpy as np                         # Number tools
-import pandas as pd                        # Tables
-import xgboost as xgb                      # We use XGBoost's built-in SHAP calculation
+matplotlib.use("Agg")                      
+import matplotlib.pyplot as plt           
+import numpy as np                         
+import pandas as pd                      
+import xgboost as xgb                      
 
-from src.common import load_and_split      # Our shared data loader
+from src.common import load_and_split      
 
 
-bundle = joblib.load("models/credit_model.joblib")     # The file saved by train.py
-model = bundle["model"]                                # Take the model out of the dictionary
+bundle = joblib.load("models/credit_model.joblib")    
+model = bundle["model"]                               
 X_train, X_val, X_test, y_train, y_val, y_test = load_and_split()
-sample = X_test.sample(2000, random_state=42)          # 2,000 random test loans keep this fast
+sample = X_test.sample(2000, random_state=42)          
 
 
-data = xgb.DMatrix(sample, enable_categorical=True)    # XGBoost's own data format
+data = xgb.DMatrix(sample, enable_categorical=True)   
 contributions = model.get_booster().predict(data, pred_contribs=True)
-# pred_contribs=True returns SHAP values: one row per applicant, one column per feature,
-# plus a final column holding the "base value" (the average score)
-
-shap_values = pd.DataFrame(contributions[:, :-1], columns=sample.columns)   # All columns except the last, labelled with feature names
-base_value = contributions[0, -1]                      # The last column is the base value (same for every applicant)
 
 
-raw_prob = model.predict_proba(sample)[:, 1]           # The model's raw probabilities
-raw_score = np.log(raw_prob / (1 - raw_prob))          # Convert to log-odds, the scale SHAP works in
-rebuilt_score = base_value + shap_values.sum(axis=1)   # base value + all contributions, per applicant
-print("Contributions add up to the model score:", np.allclose(rebuilt_score, raw_score, atol=1e-3))   # Should print True
+shap_values = pd.DataFrame(contributions[:, :-1], columns=sample.columns)   
+base_value = contributions[0, -1]                      
 
 
-importance = shap_values.abs().mean().sort_values(ascending=False)   # Average size of each feature's impact (ignoring direction)
+raw_prob = model.predict_proba(sample)[:, 1]           
+raw_score = np.log(raw_prob / (1 - raw_prob))          
+rebuilt_score = base_value + shap_values.sum(axis=1)  
+print("Contributions add up to the model score:", np.allclose(rebuilt_score, raw_score, atol=1e-3))   
+
+
+importance = shap_values.abs().mean().sort_values(ascending=False)   
 print("\nAverage impact per feature:")
 print(importance.round(3))
 
-top = importance.head(10).sort_values()                # Top 10, smallest first so the biggest bar lands at the top of the chart
-plt.figure(figsize=(7, 4.5))                           # A new canvas
-plt.barh(top.index, top.values)                        # Horizontal bars: feature names vs impact
+top = importance.head(10).sort_values()                
+plt.figure(figsize=(7, 4.5))                          
+plt.barh(top.index, top.values)                        
 plt.xlabel("Average impact on default risk")
 plt.title("What drives the model's predictions")
-plt.tight_layout()                                     # Stops labels overlapping
-plt.savefig("reports/shap_importance.png", dpi=150)    # Save the chart for your README
+plt.tight_layout()                                     
+plt.savefig("reports/shap_importance.png", dpi=150)    
 
-
-applicant = sample.iloc[[0]]                           # First applicant; [[0]] keeps it as a one-row table
-one = shap_values.iloc[0].sort_values(key=abs, ascending=False)   # Their contributions, biggest impact (up or down) first
+applicant = sample.iloc[[0]]                           
+one = shap_values.iloc[0].sort_values(key=abs, ascending=False)   
 
 print("\nApplicant:")
-print(applicant.iloc[0].to_dict())                     # Their details as a dictionary
+print(applicant.iloc[0].to_dict())                     
 print("\nTop reasons (positive = raises risk, negative = lowers risk):")
-for feature, impact in one.head(6).items():            # The six biggest reasons
-    print(f"  {feature:28s} value={applicant.iloc[0][feature]!s:12s} impact={impact:+.2f}")   # :+.2f always shows a + or - sign
+for feature, impact in one.head(6).items():            
+    print(f"  {feature:28s} value={applicant.iloc[0][feature]!s:12s} impact={impact:+.2f}")   
 
-
-top_reasons = one.head(6).sort_values()                # Six biggest reasons, ordered for plotting
-colors = ["tab:red" if v > 0 else "tab:green" for v in top_reasons.values]   # Red raises risk, green lowers it
+top_reasons = one.head(6).sort_values()                
+colors = ["tab:red" if v > 0 else "tab:green" for v in top_reasons.values]   
 plt.figure(figsize=(7, 4))
 plt.barh(top_reasons.index, top_reasons.values, color=colors)
-plt.axvline(0, color="black", linewidth=0.8)           # A vertical line at zero
+plt.axvline(0, color="black", linewidth=0.8)           
 plt.xlabel("Impact on default risk (red = raises, green = lowers)")
 plt.title("Why this applicant got this score")
 plt.tight_layout()
